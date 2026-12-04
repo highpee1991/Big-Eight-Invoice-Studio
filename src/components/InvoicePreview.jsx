@@ -3,7 +3,10 @@ import { fmt, formatDateUS, money } from "../utils.js";
 import { LOGO_DATA_URI } from "../logoAsset.js";
 
 export default function InvoicePreview({ inv }) {
-  const shipTo = inv.shipToAddress && inv.shipToAddress.trim() ? inv.shipToAddress : inv.clientAddress;
+  const shipTo =
+    inv.shipToAddress && inv.shipToAddress.trim()
+      ? inv.shipToAddress
+      : inv.clientAddress;
 
   return (
     <div className="flex justify-center">
@@ -38,7 +41,7 @@ export default function InvoicePreview({ inv }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-5 gap-[1px] bg-navy rounded-sm overflow-hidden mb-6 text-[12px]">
+        <div className="grid grid-cols-6 gap-[1px] bg-navy rounded-sm overflow-hidden mb-6 text-[12px]">
           <div className="bg-navy px-3 py-2">
             <div className="text-[10px] uppercase text-white/70 tracking-wide">
               Date
@@ -55,10 +58,18 @@ export default function InvoicePreview({ inv }) {
           </div>
           <div className="bg-navy px-3 py-2">
             <div className="text-[10px] uppercase text-white/70 tracking-wide">
-              Due date
+              Response due date
             </div>
             <div className="font-mono font-bold text-white">
               {formatDateUS(inv.dueDate) || "—"}
+            </div>
+          </div>
+          <div className="bg-navy px-3 py-2">
+            <div className="text-[10px] uppercase text-white/70 tracking-wide">
+              Delivery lead time
+            </div>
+            <div className="font-bold text-white">
+              {inv.leadTime || "—"}
             </div>
           </div>
           <div className="bg-navy px-3 py-2">
@@ -223,7 +234,6 @@ export default function InvoicePreview({ inv }) {
             {inv.business.refundPolicy}
           </div>
         )}
-
 
         {/* Notes */}
         {inv.notes && (

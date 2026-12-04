@@ -92,11 +92,12 @@ export function buildPdf(inv) {
   cursorY += 20;
 
   // Metadata bar: Date | Terms | Due date | PO/Ref | Prepared by — solid navy, bold white text
-  const metaColW = (pageWidth - marginX * 2) / 5;
+  const metaColW = (pageWidth - marginX * 2) / 6;
   const metaLabels = [
     "DATE",
     "TERMS",
-    "DUE DATE",
+    "RESPONSE DUE DATE",
+    "DELIVERY LEAD TIME",
     "PO / REFERENCE",
     "PREPARED BY",
   ];
@@ -104,17 +105,31 @@ export function buildPdf(inv) {
     formatDateUS(inv.invoiceDate) || "-",
     clean(inv.terms) || "-",
     formatDateUS(inv.dueDate) || "-",
+    clean(inv.leadTime) || "-",
     clean(inv.poNumber) || "-",
     clean(inv.business.repName) || "-",
   ];
 
   doc.setFont("helvetica", "bold");
+
+  // wrap the labels first (7.5pt)
+  doc.setFontSize(7.5);
+  const labelWrapped = metaLabels.map((l) =>
+    doc.splitTextToSize(l, metaColW - 12),
+  );
+  const labelMaxLines = Math.max(
+    1,
+    ...labelWrapped.map((lines) => lines.length),
+  );
+  const labelExtra = (labelMaxLines - 1) * 9; // extra height when a label takes 2+ lines
+
+  // then wrap the values (10pt)
   doc.setFontSize(10);
   const metaWrapped = metaValues.map((v) =>
     doc.splitTextToSize(String(v), metaColW - 12),
   );
   const metaMaxLines = Math.max(1, ...metaWrapped.map((lines) => lines.length));
-  const metaBarH = 20 + metaMaxLines * 11;
+  const metaBarH = 20 + labelExtra + metaMaxLines * 11;
 
   doc.setFillColor(...NAVY);
   doc.rect(marginX, cursorY, pageWidth - marginX * 2, metaBarH, "F");
@@ -128,11 +143,14 @@ export function buildPdf(inv) {
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
     doc.setTextColor(255, 255, 255);
-    doc.text(label, x + 8, cursorY + 13);
+    doc.text(labelWrapped[i], x + 8, cursorY + 13, {
+      maxWidth: metaColW - 12,
+      lineHeightFactor: 1.2,
+    });
     doc.setFont("helvetica", "bold");
     doc.setFontSize(10);
     doc.setTextColor(255, 255, 255);
-    doc.text(metaWrapped[i], x + 8, cursorY + 26, {
+    doc.text(metaWrapped[i], x + 8, cursorY + 26 + labelExtra, {
       maxWidth: metaColW - 12,
     });
   });
@@ -159,14 +177,11 @@ export function buildPdf(inv) {
   ]
     .filter(Boolean)
     .map(clean);
- const shipAddr =
+  const shipAddr =
     inv.shipToAddress && inv.shipToAddress.trim()
       ? inv.shipToAddress
       : inv.clientAddress;
-  const shipLines = shipAddr
-    .split("\n")
-    .filter(Boolean)
-    .map(clean);
+  const shipLines = shipAddr.split("\n").filter(Boolean).map(clean);
   const colWidth = halfW - 12;
   const billWrapped = billLines.flatMap((line) =>
     doc.splitTextToSize(line, colWidth),

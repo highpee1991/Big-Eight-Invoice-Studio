@@ -1,6 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { Settings as SettingsIcon, History as HistoryIcon, ReceiptText, LogOut } from "lucide-react";
+import {
+  Settings as SettingsIcon,
+  History as HistoryIcon,
+  ReceiptText,
+  LogOut,
+} from "lucide-react";
 import { auth } from "./firebase.js";
 import Login from "./Login.jsx";
 import NewInvoice from "./components/NewInvoice.jsx";
@@ -21,6 +26,7 @@ import {
   setNextNumber,
   saveInvoiceRecord,
   listInvoices,
+  updateInvoiceRecord,
   deleteInvoiceRecord,
 } from "./data.js";
 
@@ -30,7 +36,14 @@ function nextId() {
   return "row-" + idCounter;
 }
 function blankItem() {
-  return { id: nextId(), partNumber: "", model: "", desc: "", qty: 1, price: "" };
+  return {
+    id: nextId(),
+    partNumber: "",
+    model: "",
+    desc: "",
+    qty: 1,
+    price: "",
+  };
 }
 
 export default function App() {
@@ -38,7 +51,11 @@ export default function App() {
   useEffect(() => onAuthStateChanged(auth, setUser), []);
 
   if (user === undefined) {
-    return <div className="min-h-screen flex items-center justify-center text-slate">Loading…</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center text-slate">
+        Loading…
+      </div>
+    );
   }
   if (!user) return <Login />;
   return <InvoiceApp user={user} />;
@@ -48,6 +65,7 @@ function InvoiceApp({ user }) {
   const [view, setView] = useState("new");
   const [business, setBusiness] = useState(DEFAULT_BUSINESS);
   const [nextNumber, setNextNumberState] = useState(START_NUMBER);
+  const [editingRecord, setEditingRecord] = useState(null);
 
   const [invoiceName, setInvoiceName] = useState("");
   const [companyName, setCompanyName] = useState("");
@@ -65,6 +83,7 @@ function InvoiceApp({ user }) {
   const [taxRate, setTaxRate] = useState(0);
   const [shippingHandling, setShippingHandling] = useState("");
   const [items, setItems] = useState([blankItem()]);
+  const [leadTime, setLeadTime] = useState("");
 
   const [formError, setFormError] = useState("");
   const [genStatus, setGenStatus] = useState("");
@@ -109,13 +128,81 @@ function InvoiceApp({ user }) {
   }
 
   function updateItem(id, field, value) {
-    setItems((prev) => prev.map((it) => (it.id === id ? { ...it, [field]: value } : it)));
+    setItems((prev) =>
+      prev.map((it) => (it.id === id ? { ...it, [field]: value } : it)),
+    );
   }
   function addItem() {
     setItems((prev) => [...prev, blankItem()]);
   }
   function removeItem(id) {
     setItems((prev) => prev.filter((it) => it.id !== id));
+  }
+
+  function resetForm() {
+    setInvoiceName("");
+    setCompanyName("");
+    setClientAddress("");
+    setClientName("");
+    setClientEmail("");
+    setClientPhone("");
+    setShipToSame(true);
+    setShipToAddress("");
+    setPoNumber("");
+    setInvoiceDate(todayISO());
+    setDueDate(plusDays(todayISO(), 14));
+    setLeadTime("");
+    setTerms("Net 30");
+    setNotes(DEFAULT_NOTES);
+    setTaxRate(0);
+    setShippingHandling("");
+    setItems([blankItem()]);
+  }
+
+  function startEditInvoice(record) {
+    setEditingRecord(record);
+    setInvoiceName(record.invoiceName || "");
+    setCompanyName(record.companyName || "");
+    setClientAddress(record.clientAddress || "");
+    setClientName(record.clientName || "");
+    setClientEmail(record.clientEmail || "");
+    setClientPhone(record.clientPhone || "");
+    setShipToSame(!record.shipToAddress);
+    setShipToAddress(record.shipToAddress || "");
+    setPoNumber(record.poNumber || "");
+    setInvoiceDate(record.invoiceDate || todayISO());
+    setDueDate(record.dueDate || "");
+    setLeadTime(record.leadTime || "");
+    setTerms(record.terms || "");
+    setNotes(record.notes ?? DEFAULT_NOTES);
+    setTaxRate(record.taxRate || 0);
+    setShippingHandling(
+      record.shippingHandling ? String(record.shippingHandling) : "",
+    );
+    setItems(
+      record.items?.length
+        ? record.items.map((i) => ({
+            id: nextId(),
+            partNumber: i.partNumber || "",
+            model: i.model || "",
+            desc: i.desc || "",
+            qty: i.qty,
+            price: i.price,
+          }))
+        : [blankItem()],
+    );
+    setCurrentInvoice(null);
+    setFormError("");
+    setGenStatus("");
+    setView("new");
+  }
+
+  function cancelEdit() {
+    setEditingRecord(null);
+    resetForm();
+    setCurrentInvoice(null);
+    setGenStatus("");
+    setFormError("");
   }
 
   const computedItems = items.map((it) => {
@@ -130,18 +217,40 @@ function InvoiceApp({ user }) {
 
   async function generateInvoice() {
     setFormError("");
-    const cleanItems = computedItems.filter((i) => i.desc.trim() || i.partNumber.trim() || i.model.trim() || i.qty || i.price);
+    const cleanItems = computedItems.filter(
+      (i) =>
+        i.desc.trim() ||
+        i.partNumber.trim() ||
+        i.model.trim() ||
+        i.qty ||
+        i.price,
+    );
 
-    if (!clientName.trim()) return setFormError("Enter a client name to continue.");
-    if (!companyName.trim()) return setFormError("Enter a client company name to continue.");
-    if (!clientAddress.trim()) return setFormError("Enter a client address to continue.");
-    if (cleanItems.length === 0) return setFormError("Add at least one line item with a description and price.");
-    if (!business.name.trim()) return setFormError("Add your business details first, in the Business Details tab.");
+    if (!clientName.trim())
+      return setFormError("Enter a client name to continue.");
+    if (!companyName.trim())
+      return setFormError("Enter a client company name to continue.");
+    if (!clientAddress.trim())
+      return setFormError("Enter a client address to continue.");
+    if (cleanItems.length === 0)
+      return setFormError(
+        "Add at least one line item with a description and price.",
+      );
+    if (!business.name.trim())
+      return setFormError(
+        "Add your business details first, in the Business Details tab.",
+      );
 
     setGenerating(true);
     try {
-      const reserved = await reserveNextNumber();
-      const number = formatNumber(reserved);
+      let reserved = null;
+      let number;
+      if (editingRecord) {
+        number = editingRecord.number;
+      } else {
+        reserved = await reserveNextNumber();
+        number = formatNumber(reserved);
+      }
 
       const record = {
         number,
@@ -156,6 +265,7 @@ function InvoiceApp({ user }) {
         poNumber: poNumber.trim(),
         invoiceDate,
         dueDate,
+        leadTime,
         terms: terms.trim(),
         notes,
         taxRate: parseFloat(taxRate) || 0,
@@ -171,16 +281,27 @@ function InvoiceApp({ user }) {
         subtotal,
         tax: taxAmount,
         total,
-        business: { ...business },
+        business: editingRecord ? editingRecord.business : { ...business },
       };
 
-      await saveInvoiceRecord(record, user.email);
-      setNextNumberState(reserved + 1);
-      setCurrentInvoice({ ...record, createdBy: user.email });
-      setGenStatus(`Saved as ${number}.`);
-      showToast(`Invoice ${number} generated`);
+      if (editingRecord) {
+        await updateInvoiceRecord(record);
+        const updated = { ...editingRecord, ...record };
+        setEditingRecord(updated);
+        setCurrentInvoice(updated);
+        setGenStatus(`${number} updated.`);
+        showToast(`Invoice ${number} updated`);
+      } else {
+        await saveInvoiceRecord(record, user.email);
+        setNextNumberState(reserved + 1);
+        setCurrentInvoice({ ...record, createdBy: user.email });
+        setGenStatus(`Saved as ${number}.`);
+        showToast(`Invoice ${number} generated`);
+      }
     } catch (e) {
-      setFormError("Something went wrong saving this invoice. Please try again.");
+      setFormError(
+        "Something went wrong saving this invoice. Please try again.",
+      );
     } finally {
       setGenerating(false);
     }
@@ -198,8 +319,8 @@ function InvoiceApp({ user }) {
   }
 
   async function handleDeleteInvoiceRecord(record) {
-    await deleteInvoiceRecord(record.number)
-    await refreshHistory()
+    await deleteInvoiceRecord(record.number);
+    await refreshHistory();
     showToast(`Invoice ${record.number} deleted`);
   }
 
@@ -301,6 +422,8 @@ function InvoiceApp({ user }) {
               setInvoiceDate={setInvoiceDate}
               dueDate={dueDate}
               setDueDate={setDueDate}
+              leadTime={leadTime}
+              setLeadTime={setLeadTime}
               terms={terms}
               setTerms={setTerms}
               notes={notes}
@@ -313,6 +436,8 @@ function InvoiceApp({ user }) {
               updateItem={updateItem}
               addItem={addItem}
               removeItem={removeItem}
+              editingRecord={editingRecord}
+              cancelEdit={cancelEdit}
               subtotal={subtotal}
               taxAmount={taxAmount}
               total={total}
@@ -330,6 +455,7 @@ function InvoiceApp({ user }) {
               historyIndex={historyIndex}
               loading={historyLoading}
               onDownload={handleHistoryDownload}
+              onEdit={startEditInvoice}
               onDelete={handleDeleteInvoiceRecord}
             />
           )}

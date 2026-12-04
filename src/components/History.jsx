@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from "react";
-import { Search } from "lucide-react";
+import { Search, Pencil } from "lucide-react";
 import { money } from "../utils.js";
 
-export default function History({ historyIndex, loading, onDownload, onDelete }) {
+export default function History({ historyIndex, loading, onDownload, onEdit, onDelete }) {
   const [search, setSearch] = useState("");
 
   const filtered = useMemo(() => {
@@ -110,6 +110,13 @@ export default function History({ historyIndex, loading, onDownload, onDelete })
                         className="text-[11.5px] px-2 py-1 border border-line rounded hover:border-teal hover:text-teal"
                       >
                         Excel
+                      </button>
+                      <button
+                        onClick={() => onEdit(item)}
+                        title="Edit invoice"
+                        className="text-[11.5px] px-2 py-1 border border-line rounded hover:border-teal hover:text-teal"
+                      >
+                        <Pencil size={13} />
                       </button>
                       <button
                         onClick={() => {

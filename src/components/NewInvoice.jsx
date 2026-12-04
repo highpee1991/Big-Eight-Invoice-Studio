@@ -3,7 +3,14 @@ import { Plus, Trash2, FileText, FileSpreadsheet } from "lucide-react";
 import Field from "./Field.jsx";
 import InvoicePreview from "./InvoicePreview.jsx";
 import { fmt, money } from "../utils.js";
-import { inputCls, textareaCls, primaryBtnCls, secondaryBtnCls, cardCls, cardTitleCls } from "../uiClasses.js";
+import {
+  inputCls,
+  textareaCls,
+  primaryBtnCls,
+  secondaryBtnCls,
+  cardCls,
+  cardTitleCls,
+} from "../uiClasses.js";
 
 export default function NewInvoice(props) {
   const {
@@ -29,6 +36,10 @@ export default function NewInvoice(props) {
     setInvoiceDate,
     dueDate,
     setDueDate,
+    leadTime,
+    setLeadTime,
+    editingRecord,
+    cancelEdit,
     terms,
     setTerms,
     notes,
@@ -55,7 +66,11 @@ export default function NewInvoice(props) {
 
   return (
     <div>
-      <h1 className="text-[23px] font-bold text-ink mb-1">New invoice</h1>
+      <h1 className="text-[23px] font-bold text-ink mb-1">
+        {editingRecord
+          ? `Editing Invoice : ${editingRecord.invoiceName}`
+          : "New Invoice"}
+      </h1>
       <p className="text-slate text-[13.5px] mb-5">
         Fill in the client and line items. Your business details are pulled in
         automatically.
@@ -141,7 +156,7 @@ export default function NewInvoice(props) {
           </Field>
         )}
 
-        <div className="grid grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-5 gap-3.5">
           <Field label="Invoice date">
             <input
               type="date"
@@ -150,7 +165,7 @@ export default function NewInvoice(props) {
               onChange={(e) => setInvoiceDate(e.target.value)}
             />
           </Field>
-          <Field label="Due date">
+          <Field label="Response due date">
             <input
               type="date"
               className={inputCls}
@@ -158,12 +173,12 @@ export default function NewInvoice(props) {
               onChange={(e) => setDueDate(e.target.value)}
             />
           </Field>
-          <Field label="Terms">
+          <Field label="Delivery lead time">
             <input
               className={inputCls}
-              value={terms}
-              onChange={(e) => setTerms(e.target.value)}
-              placeholder="Net 30"
+              value={leadTime}
+              onChange={(e) => setLeadTime(e.target.value)}
+              placeholder="e.g. 32 Days"
             />
           </Field>
           <Field label="PO / Reference (optional)">
@@ -332,8 +347,19 @@ export default function NewInvoice(props) {
           onClick={generateInvoice}
           disabled={generating}
         >
-          {generating ? "Generating…" : "Generate invoice"}
+          {generating
+            ? editingRecord
+              ? "Saving…"
+              : "Generating…"
+            : editingRecord
+              ? "Save changes"
+              : "Generate invoice"}
         </button>
+        {editingRecord && (
+          <button className={secondaryBtnCls} onClick={cancelEdit}>
+            Cancel edit
+          </button>
+        )}
         <span className="text-[12px] text-slate px-3 py-2">{genStatus}</span>
       </div>
 

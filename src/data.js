@@ -9,7 +9,8 @@ import {
   getDocs,
   runTransaction,
   serverTimestamp,
-  deleteDoc
+  deleteDoc,
+  updateDoc,
 } from "firebase/firestore";
 import { db } from "./firebase.js";
 
@@ -75,13 +76,24 @@ export async function getInvoiceRecord(number) {
 
 // Most recent invoices first, capped at 300 for a reasonably fast history view.
 export async function listInvoices() {
-  const q = query(collection(db, "invoices"), orderBy("createdAt", "desc"), limit(300));
+  const q = query(
+    collection(db, "invoices"),
+    orderBy("createdAt", "desc"),
+    limit(300),
+  );
   const snap = await getDocs(q);
   return snap.docs.map((d) => d.data());
 }
 
+//update an existing invoice (keeps createdAt / createdBy untouched)
+export async function updateInvoiceRecord(record) {
+  await updateDoc(doc(db, "invoices", record.number), {
+    ...record,
+    updatedAt: serverTimestamp(),
+  });
+}
 
 // delete document
 export async function deleteInvoiceRecord(number) {
-  await deleteDoc(doc(db, "invoices", number))  
+  await deleteDoc(doc(db, "invoices", number));
 }
